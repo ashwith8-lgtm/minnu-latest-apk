@@ -16,20 +16,32 @@ jobs:
           shopt -s nullglob
           for f in *.zip; do unzip -o "$f"; done
 
-      - name: Patch MainActivity.kt string escaping
+      - name: Patch MainActivity.kt Kotlin syntax
         working-directory: MINNU_TradeSnap_AI_V34_Android_ModeA
         run: |
           python3 - << 'PYEOF'
+          import re
           from pathlib import Path
 
           p = Path("app/src/main/java/com/minnu/tradesnap/MainActivity.kt")
-          src = p.read_text(encoding="utf-8")
+          lines = p.read_text(encoding="utf-8").splitlines()
 
-          src = src.replace('JSONObject("{"v":$rawResult}")', 'JSONObject("{\\"v\\":$rawResult}")')
-          src = src.replace('else "{"ok":false,"message":"No response from Trade Tab"}"', 'else "{\\"ok\\":false,\\"message\\":\\"No response from Trade Tab\\"}"')
+          fixed = []
+          for line in lines:
+              # Fix JSONObject("{\"v\":...}") lines
+              if "JSONObject(" in line and "$rawResult" in line:
+                  line = re.sub(r'JSONObject\(.*?\$rawResult.*?\)\.optString\("v",\s*""\)',
+                                r'JSONObject(mapOf("v" to rawResult)).optString("v", "")', line)
+              # Fix fallback JSON string literal
+              if "No response from Trade Tab" in line and "else " in line:
+                  line = re.sub(r':\s*else\s+".*?"', ': else "{\\"ok\\":false,\\"message\\":\\"No response from Trade Tab\\"}"', line)
+              # Escape JS template $cfg / $configJson inside Kotlin double-quoted strings
+              if 'val invoke =' in line:
+                  line = line.replace("$cfg", "\\$cfg").replace("$configJson", "\\$configJson")
+              fixed.append(line)
 
-          p.write_text(src, encoding="utf-8")
-          print("Patched MainActivity.kt successfully")
+          p.write_text("\n".join(fixed) + "\n", encoding="utf-8")
+          print("Patched MainActivity.kt lines cleanly")
           PYEOF
 
       - name: Configure resilient Maven repositories
