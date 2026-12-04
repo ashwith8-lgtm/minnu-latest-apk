@@ -1,4 +1,4 @@
-name: Build MINNU V34 APK
+name: Build MINNU V34 Final APK
 
 on:
   push:
@@ -11,62 +11,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Unzip Android project
+      - name: Unzip project
         run: |
           shopt -s nullglob
           for f in *.zip; do unzip -o "$f"; done
-
-      - name: Patch MainActivity.kt Kotlin syntax
-        working-directory: MINNU_TradeSnap_AI_V34_Android_ModeA
-        run: |
-          python3 - << 'PYEOF'
-          import re
-          from pathlib import Path
-
-          p = Path("app/src/main/java/com/minnu/tradesnap/MainActivity.kt")
-          lines = p.read_text(encoding="utf-8").splitlines()
-
-          fixed = []
-          for line in lines:
-              # Fix JSONObject("{\"v\":...}") lines
-              if "JSONObject(" in line and "$rawResult" in line:
-                  line = re.sub(r'JSONObject\(.*?\$rawResult.*?\)\.optString\("v",\s*""\)',
-                                r'JSONObject(mapOf("v" to rawResult)).optString("v", "")', line)
-              # Fix fallback JSON string literal
-              if "No response from Trade Tab" in line and "else " in line:
-                  line = re.sub(r':\s*else\s+".*?"', ': else "{\\"ok\\":false,\\"message\\":\\"No response from Trade Tab\\"}"', line)
-              # Escape JS template $cfg / $configJson inside Kotlin double-quoted strings
-              if 'val invoke =' in line:
-                  line = line.replace("$cfg", "\\$cfg").replace("$configJson", "\\$configJson")
-              fixed.append(line)
-
-          p.write_text("\n".join(fixed) + "\n", encoding="utf-8")
-          print("Patched MainActivity.kt lines cleanly")
-          PYEOF
-
-      - name: Configure resilient Maven repositories
-        working-directory: MINNU_TradeSnap_AI_V34_Android_ModeA
-        run: |
-          cat << 'EOF' > settings.gradle.kts
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
-              repositories {
-                  google()
-                  mavenCentral()
-                  maven { url = uri("https://repo1.maven.org/maven2/") }
-                  maven { url = uri("https://jitpack.io") }
-              }
-          }
-          rootProject.name = "MINNU_TradeSnap_AI_V34"
-          include(":app")
-          EOF
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -81,14 +29,14 @@ jobs:
           cache-provider: basic
 
       - name: Build Debug APK
-        working-directory: MINNU_TradeSnap_AI_V34_Android_ModeA
+        working-directory: MINNU_TradeSnap_AI_V34_Android_Final_v2
         run: gradle assembleDebug --no-daemon
 
       - name: Prepare APK filename
-        run: cp MINNU_TradeSnap_AI_V34_Android_ModeA/app/build/outputs/apk/debug/app-debug.apk MINNU_TradeSnap_AI_V34_ModeA.apk
+        run: cp MINNU_TradeSnap_AI_V34_Android_Final_v2/app/build/outputs/apk/debug/app-debug.apk MINNU_TradeSnap_V34_Final.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: MINNU_TradeSnap_AI_V34_ModeA.apk
+          path: MINNU_TradeSnap_V34_Final.apk
           archive: false
