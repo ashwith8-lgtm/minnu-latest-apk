@@ -1,4 +1,4 @@
-name: Build MINNU V34 Final APK
+name: Build MINNU V34 Master APK
 
 on:
   push:
@@ -11,7 +11,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Unzip project
+      - name: Unzip project if uploaded as ZIP
         run: |
           shopt -s nullglob
           for f in *.zip; do unzip -o "$f"; done
@@ -29,14 +29,14 @@ jobs:
           cache-provider: basic
 
       - name: Build Debug APK
-        working-directory: MINNU_TradeSnap_AI_V34_Android_Final_v2
+        working-directory: MINNU_TradeSnap_AI_V34_Master
         run: gradle assembleDebug --no-daemon
 
       - name: Prepare APK filename
-        run: cp MINNU_TradeSnap_AI_V34_Android_Final_v2/app/build/outputs/apk/debug/app-debug.apk MINNU_TradeSnap_V34_Final.apk
+        run: cp MINNU_TradeSnap_AI_V34_Master/app/build/outputs/apk/debug/app-debug.apk MINNU_TradeSnap_V34_Master.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: MINNU_TradeSnap_V34_Final.apk
+          path: MINNU_TradeSnap_V34_Master.apk
           archive: false
