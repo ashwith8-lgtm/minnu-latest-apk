@@ -16,6 +16,22 @@ jobs:
           shopt -s nullglob
           for f in *.zip; do unzip -o "$f"; done
 
+      - name: Patch MainActivity.kt string escaping
+        working-directory: MINNU_TradeSnap_AI_V34_Android_ModeA
+        run: |
+          python3 - << 'PYEOF'
+          from pathlib import Path
+
+          p = Path("app/src/main/java/com/minnu/tradesnap/MainActivity.kt")
+          src = p.read_text(encoding="utf-8")
+
+          src = src.replace('JSONObject("{"v":$rawResult}")', 'JSONObject("{\\"v\\":$rawResult}")')
+          src = src.replace('else "{"ok":false,"message":"No response from Trade Tab"}"', 'else "{\\"ok\\":false,\\"message\\":\\"No response from Trade Tab\\"}"')
+
+          p.write_text(src, encoding="utf-8")
+          print("Patched MainActivity.kt successfully")
+          PYEOF
+
       - name: Configure resilient Maven repositories
         working-directory: MINNU_TradeSnap_AI_V34_Android_ModeA
         run: |
@@ -54,14 +70,13 @@ jobs:
 
       - name: Build Debug APK
         working-directory: MINNU_TradeSnap_AI_V34_Android_ModeA
-        run: |
-          gradle assembleDebug --no-daemon --refresh-dependencies || gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon
 
       - name: Prepare APK filename
-        run: cp MINNU_TradeSnap_AI_V34_Android_ModeA/app/build/outputs/apk/debug/app-debug.apk MINNU_TradeSnap_V34_ModeA.apk
+        run: cp MINNU_TradeSnap_AI_V34_Android_ModeA/app/build/outputs/apk/debug/app-debug.apk MINNU_TradeSnap_AI_V34_ModeA.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: MINNU_TradeSnap_V34_ModeA.apk
+          path: MINNU_TradeSnap_AI_V34_ModeA.apk
           archive: false
