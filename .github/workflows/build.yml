@@ -1,4 +1,4 @@
-name: Build MINNU V34 Master APK
+name: Build MINNU V34 APK
 
 on:
   push:
@@ -11,10 +11,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Unzip project if uploaded as ZIP
+      - name: Unzip project and locate Gradle root
+        id: locate
         run: |
           shopt -s nullglob
-          for f in *.zip; do unzip -o "$f"; done
+          for f in *.zip; do
+            unzip -o "$f"
+          done
+
+          if [ -f "app/build.gradle.kts" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+            echo "Using Gradle project dir: ."
+            exit 0
+          fi
+
+          FOUND_DIR="$(find . -maxdepth 3 -name "build.gradle.kts" -path "*/app/build.gradle.kts" | head -n 1 | xargs -r dirname | xargs -r dirname)"
+          if [ -n "$FOUND_DIR" ]; then
+            CLEAN_DIR="${FOUND_DIR#./}"
+            echo "dir=$CLEAN_DIR" >> "$GITHUB_OUTPUT"
+            echo "Using Gradle project dir: $CLEAN_DIR"
+          else
+            echo "Could not find app/build.gradle.kts after unzipping. Listing top-level files:"
+            ls -la
+            exit 1
+          fi
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -29,14 +49,20 @@ jobs:
           cache-provider: basic
 
       - name: Build Debug APK
-        working-directory: MINNU_TradeSnap_AI_V34_Master
+        working-directory: ${{ steps.locate.outputs.dir }}
         run: gradle assembleDebug --no-daemon
 
       - name: Prepare APK filename
-        run: cp MINNU_TradeSnap_AI_V34_Master/app/build/outputs/apk/debug/app-debug.apk MINNU_TradeSnap_V34_Master.apk
+        run: |
+          SRC_DIR="${{ steps.locate.outputs.dir }}"
+          if [ "$SRC_DIR" = "." ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk MINNU_TradeSnap_V34_ScreenWatcher.apk
+          else
+            cp "$SRC_DIR/app/build/outputs/apk/debug/app-debug.apk" MINNU_TradeSnap_V34_ScreenWatcher.apk
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: MINNU_TradeSnap_V34_Master.apk
+          path: MINNU_TradeSnap_V34_ScreenWatcher.apk
           archive: false
